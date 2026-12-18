@@ -2,17 +2,29 @@
 // The texts are starting points: everything is editable before the agreement is printed and signed.
 // Tokens: {sted} = praksissted(er), {psykolog} = the psychologist's name, {ansvarlig} = uddannelsesansvarlig.
 
+import { COMPETENCES } from "./competences.js";
+
 export const SECTIONS = [
-  { key: "tasks", label: "Arbejdsopgaver og målgruppe" },
-  { key: "foundation", label: "Praksisstedets psykologfaglige grundlag", hint: "Indgår i uddannelsesprogrammet (§ 7, stk. 2)" },
+  // Uddannelsesprogram (ny praksisuddannelse: skabelon for uddannelsesprogram, pkt. 1–3) og aftalens øvrige tekster
+  { key: "org", label: "Praksisstedets organisatoriske rammer", hint: "Uddannelsesprogram pkt. 1.1: placering, ledelse, enhed/team og samarbejdende enheder", scheme: "ppu" },
+  { key: "foundation", label: "Faglig profil og psykologfagligt grundlag", hint: "Uddannelsesprogram pkt. 1.2: faglige tilgange, metoder, opgaver og ydelser (§ 7, stk. 2)" },
+  { key: "targetGroups", label: "Målgrupper", hint: "Uddannelsesprogram pkt. 1.3: aldersgrupper, problemstillinger, funktionsniveauer m.m.", scheme: "ppu" },
+  { key: "tasks", label: "Psykologfaglige arbejdsopgaver og målgruppe", hint: "Uddannelsesprogram pkt. 1.4: de opgaver, den uddannelsessøgende kan indgå i" },
+  { key: "collab", label: "Tværfagligt og tværsektorielt samarbejde", hint: "Uddannelsesprogram pkt. 1.5", scheme: "ppu" },
+  { key: "roles", label: "Rolle- og ansvarsfordeling", hint: "Uddannelsesprogram pkt. 2.1: psykolog, uddannelsesansvarlig, supervisorer og øvrige fagpersoner", scheme: "ppu" },
   { key: "learning", label: "Læringsmuligheder" },
   { key: "konfPlan", label: "Plan for konfrontationstimer", hint: "Overgangsordningen: 500 t udredning, 500 t intervention, mindst 200 t individer og 200 t grupper/organisationer", scheme: "overgang" },
-  { key: "supervision", label: "Intern supervision" },
+  { key: "supervision", label: "Intern supervision", hint: "Ny praksisuddannelse: individuel (min. 40 t) og gruppe med højst 5 supervisander (min. 40 t) – omfang, hyppighed, form og ansvar (pkt. 3.1)" },
   { key: "external", label: "Ekstern supervision", hint: "Supervisor uden organisatorisk tilknytning til praksisstedet – ikke den uddannelsesansvarlige (§ 2, nr. 4 og § 11, stk. 4)" },
-  { key: "activities", label: "Øvrige læringsaktiviteter", hint: "Metode- og færdighedstræning, kurser m.m. (§ 2, nr. 5)" },
+  { key: "activities", label: "Øvrige læringsaktiviteter", hint: "Kurser godkendt af uddannelsesrådet (højst 30 t), egenterapi (højst 15 t) og understøttende aktiviteter, fx ophold på andre praksissteder og sidemandsoplæring (pkt. 3.1)" },
+  { key: "assessment", label: "Kompetencevurdering", hint: "Uddannelsesprogram pkt. 3.2: hvordan supervisor vurderer, med logbogen som redskab", scheme: "ppu" },
+  ...COMPETENCES.map((c) => ({ key: `comp${c.n}`, label: `Kompetence ${c.n}: ${c.name}`, hint: "Uddannelsesprogram pkt. 3.3: konkretisering, læringsaktiviteter og kompetencevurdering", scheme: "ppu", group: "comp" })),
   { key: "followup", label: "Opfølgning og dokumentation" },
   { key: "changes", label: "Ændring og ophør" },
 ];
+
+/** The sections that apply to a scheme ("ppu" = ny praksisuddannelse, "overgang" = overgangsordningen). */
+export const sectionsFor = (scheme) => SECTIONS.filter((sec) => !sec.scheme || sec.scheme === (scheme || "overgang"));
 
 export const DOC_TYPES = [
   "Underskrevet uddannelsesaftale",
@@ -33,9 +45,28 @@ const COMMON = {
     + "uddannelsesprogrammet og den løbende registrering af timer, og der skrives et kort referat, som begge parter godkender.\n"
     + "Den uddannelsesansvarlige vurderer progressionen løbende, dokumenterer ændringer i forløbet (§ 11, stk. 3) og leverer ved "
     + "aftalens afslutning dokumentation for varighed og forløb (§ 6, stk. 4).\n"
-    + "{psykolog} fører løbende logbog over supervision, konfrontationstimer og læringsaktiviteter.",
+    + "{psykolog} fører løbende logbog over læringsaktiviteter og kompetencekort og registrerer supervision og konfrontationstimer. "
+    + "Den uddannelsesansvarlige bekræfter ved aftalens ophør oplysningerne til Styrelsen for Patientsikkerhed (logbogens blanket for hvert praksissted).",
+  org: "[Beskriv praksisstedets organisatoriske placering, ledelsesstruktur, enhed/afdeling/team, relevante funktioner og samarbejdende enheder.]",
+  targetGroups: "[Beskriv de målgrupper, praksisstedet arbejder med: aldersgrupper, problemstillinger, diagnoser, funktionsniveauer og særlige sociale, helbredsmæssige eller organisatoriske forhold.]",
+  collab: "[Beskriv relevante samarbejdspartnere internt og eksternt, og hvordan {psykolog} kan indgå i samarbejde med andre faggrupper, myndigheder, institutioner, afdelinger eller sektorer.]",
+  roles: "Praksisuddannelsen tilrettelægges og gennemføres i et samspil mellem {psykolog}, den uddannelsesansvarlige, supervisorer og praksisstedets øvrige relevante fagpersoner. "
+    + "Uddybning af rolle- og ansvarsfordeling fremgår af den gældende målbeskrivelse.\n"
+    + "{psykolog}: [beskriv ansvar, fx for logbog, forberedelse til supervision og dokumentation af læringsaktiviteter].\n"
+    + "Uddannelsesansvarlig ({ansvarlig}): [beskriv ansvar, fx for uddannelsesprogram, statussamtaler og dokumentation ved aftalens ophør].\n"
+    + "Supervisorer: [beskriv ansvar, herunder kompetencevurdering og godkendelse af kompetencer i logbogen].",
+  assessment: "Kompetencevurdering varetages af supervisor med logbogen som arbejdsredskab. Progressionen vurderes på tre niveauer for hvert delmål, og en kompetence godkendes, "
+    + "når alle delmål er opnået på niveau 3.\n"
+    + "Grundlaget for vurderingen er:\n"
+    + "• Supervision: [beskriv, hvordan supervision indgår]\n"
+    + "• Kursusbevis: [beskriv, hvordan godkendte kurser indgår]\n"
+    + "• Understøttende redskaber i supervision: [fx direkte observation eller live supervision, video- eller lydoptagelse, gennemgang af journal, rapporter eller andre produkter, casefremlæggelse med faglig begrundelse, outcome-, proces- eller feedbackdata fra klient, feedback fra samarbejdspartnere, {psykolog}s refleksion i logbogen]",
+  compDefault: "Konkretisering på praksisstedet: [konkretisér, hvordan delmålene kan opnås gennem praksisstedets opgaver, målgrupper, metoder og samarbejdsflader]\n"
+    + "Relevante læringsaktiviteter: [angiv de læringsaktiviteter, der understøtter kompetencen]\n"
+    + "Kompetencevurdering: [beskriv, hvordan og hvornår kompetencen vurderes, og af hvem]",
   changes: "Ændringer i aftalen, herunder ændret arbejdstid, skift af supervisor eller længerevarende fravær, aftales skriftligt og vedlægges aftalen.\n"
     + "Ophører ansættelsen eller samarbejdet, udarbejder den uddannelsesansvarlige en dateret opgørelse over den gennemførte del af forløbet.\n"
+    + "Uddannelsesaftalen bortfalder automatisk, hvis en eller flere af ansættelserne ophører. Ved aftalens ophør dokumenteres de gennemførte læringsaktiviteter i logbogen.\n"
     + "Aftalen ændrer ikke i sig selv ansættelsesforholdet (§ 4, stk. 4).",
 };
 
@@ -53,6 +84,9 @@ export const TEMPLATES = {
       "Overvej ekstern supervision i et andet PPR eller hos en privatpraktiserende børnepsykolog for at opfylde kravet om 40 timer hos samme eksterne supervisor.",
     ],
     sections: {
+      org: "[Beskriv praksisstedets organisatoriske placering, ledelsesstruktur, enhed/team og samarbejdende enheder.]",
+      targetGroups: "Børn og unge 0–18 år med kognitive, sociale, emotionelle eller adfærdsmæssige vanskeligheder, deres forældre og netværk samt dagtilbud og skoler.",
+      collab: "Dagtilbud, skoler, sundhedsplejen, børne- og familieafdeling, børne- og ungdomspsykiatrien og forældre. {psykolog} deltager i tværfaglige netværks- og sagsmøder.",
       tasks: "{psykolog} ansættes som psykolog i {sted} og varetager psykologfaglige opgaver for børn og unge 0–18 år, deres familier og de "
         + "dagtilbud og skoler, der arbejder med dem. Opgaverne omfatter bl.a.:\n"
         + "• Pædagogisk-psykologisk vurdering (PPV) og udredning af børn med kognitive, sociale, emotionelle eller adfærdsmæssige vanskeligheder\n"
@@ -90,6 +124,9 @@ export const TEMPLATES = {
       "Hvis afdelingen har en specialpsykologuddannelse, kan den uddannelsesansvarlige ofte være den samme som specialpsykologens vejleder.",
     ],
     sections: {
+      org: "[Beskriv praksisstedets organisatoriske placering, ledelsesstruktur, enhed/team og samarbejdende enheder.]",
+      targetGroups: "Voksne eller børn og unge med psykiske lidelser i ambulant og/eller stationært regi, herunder pårørende. [Angiv diagnosegrupper og funktionsniveauer.]",
+      collab: "Læger, sygeplejersker, socialrådgivere, ergoterapeuter, kommunale tilbud og praktiserende læger. {psykolog} deltager i tværfaglige konferencer og behandlingsplanlægning.",
       tasks: "{psykolog} ansættes som psykolog i {sted} og varetager psykologfaglig udredning og behandling af patienter i ambulant og/eller "
         + "stationært regi. Opgaverne omfatter bl.a.:\n"
         + "• Diagnostisk og neuropsykologisk udredning, herunder strukturerede interviews og testning\n"
@@ -127,6 +164,9 @@ export const TEMPLATES = {
       "Ved ekstern supervision skal det dokumenteres, at supervisor ikke er tilknyttet virksomheden. Et organisationsdiagram er en enkel måde at gøre det på.",
     ],
     sections: {
+      org: "[Beskriv praksisstedets organisatoriske placering, ledelsesstruktur, enhed/team og samarbejdende enheder.]",
+      targetGroups: "Ledere, teams og medarbejdere i kundeorganisationer, herunder personer med stress, belastning eller konflikter. [Angiv brancher og sektorer.]",
+      collab: "Kundens ledelse, HR, arbejdsmiljøorganisation, bedriftslæger og øvrige konsulenter i huset. {psykolog} indgår i teams om analyse- og udviklingsopgaver.",
       tasks: "{psykolog} ansættes som psykolog/konsulent i {sted} og løser psykologfaglige opgaver for kundeorganisationer, ledere, teams og medarbejdere. "
         + "Opgaverne omfatter bl.a.:\n"
         + "• Organisations- og arbejdsmiljøanalyser (APV, trivselsmålinger, fokusgrupper)\n"
@@ -161,6 +201,9 @@ export const TEMPLATES = {
       "Der er ofte ingen intern psykolog. Planlæg derfor supervision hos mindst to forskellige eksterne supervisorer.",
     ],
     sections: {
+      org: "[Beskriv praksisstedets organisatoriske placering, ledelsesstruktur, enhed/team og samarbejdende enheder.]",
+      targetGroups: "Medarbejdere, ledere og ansøgere i virksomheden eller organisationen. [Angiv de grupper, det psykologfaglige arbejde retter sig mod.]",
+      collab: "HR-kolleger, ledelse, arbejdsmiljøorganisation, bedriftssundhedstjeneste og eksterne psykologer. {psykolog} indgår i tværfagligt samarbejde om rekruttering, trivsel og omstilling.",
       tasks: "{psykolog} ansættes som psykolog/HR-konsulent i {sted}. Mindst [X] timer om ugen er afsat til psykologfagligt arbejde, herunder:\n"
         + "• Rekruttering og personvurdering med psykologiske test og interviews\n"
         + "• Leder- og talentudvikling, herunder individuel coaching\n"
@@ -197,6 +240,9 @@ export const TEMPLATES = {
       "Kravet om 200 timer med grupper/organisationer kræver planlægning, fx i form af gruppeforløb eller opgaver for organisationer.",
     ],
     sections: {
+      org: "[Beskriv praksisstedets organisatoriske placering, ledelsesstruktur, enhed/team og samarbejdende enheder.]",
+      targetGroups: "Voksne, unge, par, familier eller organisationer, der henvender sig selv eller henvises via sygesikring, forsikringsselskaber, kommuner eller virksomheder. [Angiv målgrupper og problemstillinger.]",
+      collab: "Praktiserende læger, kommunale tilbud, forsikringsselskaber og andre behandlere samt intervisionsgruppe. [Angiv faste samarbejdspartnere.]",
       tasks: "{psykolog} driver selvstændig praksis ({sted}) og varetager udredning og behandling af klienter, der henvender sig selv eller "
         + "henvises via sygesikring, forsikringsselskaber, kommuner eller virksomheder. Opgaverne omfatter:\n"
         + "• Indledende vurdering og udredning\n"
@@ -226,7 +272,7 @@ export function generateAgreement(key, { profile = {}, workplaces = [], courses 
   const fill = (txt) => txt.replace(/\{sted\}/g, sted).replace(/\{psykolog\}/g, profile.name || "Psykologen")
     .replace(/\{ansvarlig\}/g, respName || "den uddannelsesansvarlige");
   const sections = {};
-  for (const { key: k } of SECTIONS) sections[k] = fill(t.sections[k] ?? COMMON[k] ?? "");
+  for (const sec of sectionsFor(scheme)) sections[sec.key] = fill(t.sections[sec.key] ?? COMMON[sec.key] ?? (sec.group === "comp" ? COMMON.compDefault : ""));
   const wpIds = workplaces.map((w) => w.id);
   const firstPeriod = workplaces.flatMap((w) => w.periods || []).map((p) => p.from).filter(Boolean).sort()[0];
   return {
@@ -238,6 +284,7 @@ export function generateAgreement(key, { profile = {}, workplaces = [], courses 
     start: firstPeriod || "",
     expectedEnd: "",
     hoursPerWeek: t.hoursPerWeek,
+    scope: "full",
     respName,
     respExternal: !!t.selfEmployed,
     employerSigner: workplaces[0]?.employer || "",

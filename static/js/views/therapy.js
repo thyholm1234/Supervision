@@ -1,6 +1,6 @@
 // "Egenterapi": own therapy, up to 25 hours count towards the 160 supervision hours (pkt. 4).
 import { html, mount, fmtDate, fmtNum, today } from "../html.js";
-import { parseHours, RULES, therapy } from "../rules.js";
+import { parseHours, PPU, RULES, therapy } from "../rules.js";
 import * as store from "../store.js";
 import { confirmDialog, formDialog, readForm } from "../ui.js";
 
@@ -30,7 +30,8 @@ export function therapyView(root, ctx) {
   mount(root, html`
     <h1>Egenterapi</h1>
     <section class="card">
-      <p>Egenterapi kan medregnes med op til <strong>${RULES.therapyMax} timer</strong> og reducerer det samlede krav om 160 timers supervision,
+      <p class="muted small">Ny praksisuddannelse: højst ${PPU.therapyMax} timer egenterapi hos en psykolog kan medregnes som læringsaktivitet. Egenterapien registreres på den uddannelsesaftale, der dækker datoen.</p>
+      <p>Overgangsordningen: egenterapi kan medregnes med op til <strong>${RULES.therapyMax} timer</strong> og reducerer det samlede krav om 160 timers supervision,
         men erstatter ikke kravene om individuel, gruppe- og ekstern supervision (bilag 2, pkt. 4).</p>
       <div class="kpis small-kpis">
         <div class="kpi"><span class="kpi-label">Registreret</span><span class="kpi-value">${fmtNum(t.total)} t</span></div>

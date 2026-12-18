@@ -10,6 +10,7 @@ import { supervisionView } from "./views/supervision.js";
 import { konfView } from "./views/konfrontation.js";
 import { setupView } from "./views/setup.js";
 import { agreementsView } from "./views/agreements.js";
+import { logbookView } from "./views/logbook.js";
 import { therapyView } from "./views/therapy.js";
 import { reportsView, reportView } from "./views/reports.js";
 import { profileView } from "./views/profile.js";
@@ -37,6 +38,7 @@ const ROUTES = {
   konfrontation: konfView,
   forloeb: setupView,
   aftaler: agreementsView,
+  logbog: logbookView,
   egenterapi: therapyView,
   rapporter: reportsView,
   rapport: reportView,
@@ -74,7 +76,7 @@ async function route() {
   const { name, args, query } = parseHash();
   document.querySelectorAll("dialog[open]").forEach((d) => d.close()); // e.g. browser back while a modal is open
   const view = ROUTES[name] || dashboardView;
-  root.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.path === (name === "rapport" ? "rapporter" : name)));
+  root.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.path === (name === "rapport" ? "rapporter" : name === "logbog" ? "aftaler" : name)));
   document.body.classList.toggle("print-mode", name === "rapport");
   document.title = "Supervisionsregnskab";
   try {

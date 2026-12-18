@@ -1,6 +1,6 @@
 // "Supervision": entry form + overview, mirroring "Indtast supervision" / "Oversigt supervision".
 import { html, mount, fmtDate, fmtNum, today } from "../html.js";
-import { convertedHours, groupFactor, parseHours, supervision } from "../rules.js";
+import { convertedHours, groupFactor, parseHours, PPU, supervision } from "../rules.js";
 import * as store from "../store.js";
 import { confirmDialog, formDialog, readForm, toast } from "../ui.js";
 import { courseLabel, editCourse } from "./setup.js";
@@ -40,7 +40,8 @@ function wireSessionForm(form, courses) {
     if (fmt === "group" && Number.isFinite(h) && size) {
       const f = groupFactor(size);
       hint.textContent = f === 0 ? "Grupper med 13 eller flere supervisander kan ikke medregnes."
-        : `Tæller ${fmtNum(h * f, 2)} omregnede timer (faktor ${fmtNum(f, 2)} ved ${size} supervisander).`;
+        : `Tæller ${fmtNum(h * f, 2)} omregnede timer (faktor ${fmtNum(f, 2)} ved ${size} supervisander).`
+          + (size > PPU.groupMaxSize ? ` Ny praksisuddannelse: kun gruppesupervision med højst ${PPU.groupMaxSize} supervisander tæller som læringsaktivitet.` : "");
     } else hint.textContent = "";
   };
   form.elements.courseId.addEventListener("change", () => {

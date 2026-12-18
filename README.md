@@ -39,6 +39,14 @@ registrering. Det er en forsigtig fortolkning: Styrelsen for Patientsikkerhed tr
   arbejds- og organisationspsykologi, HR og selvstændig praksis. Hver aftale har statussamtaler, læringsaktiviteter,
   regelkontrol (fx aftale indgået før perioden, overlap, 3 måneders fuldtid, 10 % fravær, krav til uddannelsesansvarlig)
   og to rapporter til underskrift: selve aftalen og en forløbsrapport med bilagsfortegnelse.
+- **Ny praksisuddannelse (høringsversioner dec. 2026 / 2027):** aftaler med ordningen "Ny praksisuddannelse" følger skabelonerne
+  for uddannelsesaftale (bilag 2), uddannelsesprogram (bilag 1) og logbog (bilag 4):
+  - *Aftale* med Autorisations-ID, afdeling/enhed, beskæftigelsesgrad, "hele/dele af forløbet" og underskrift af psykolog og uddannelsesansvarlig.
+  - *Uddannelsesprogram* (pkt. 1.1–3.3, inkl. konkretisering af alle 12 kompetencer) genereret fra skabelonen.
+  - *Logbog* (`#/logbog/<aftale>`): kompetencekort med niveau 1–3 pr. delmål, godkendelse af kompetencer (supervisor skal være kvalificeret og have
+    Autorisations-ID), refleksion og udviklingsområder. Udskrives som logbog med STPS-blanket pr. praksissted.
+  - *Læringsaktiviteter* (min. 160 t): individuel ≥ 40 t, gruppe (højst 5 supervisander) ≥ 40 t, ekstern ≥ 40 t (kan bortfalde, § 10 stk. 2),
+    kurser godkendt af uddannelsesrådet højst 30 t, egenterapi højst 15 t. Indtastningerne valideres tilsvarende (fx kræves timer og godkendt kursus).
 - **Dokumentation:** filer (underskrevne aftaler, statusreferater, erklæringer m.m.) kan gemmes på uddannelsesaftaler,
   arbejdsforhold og supervisionsforløb. De krypteres i browseren (AES-256-GCM, fyldt op til 64 KiB-blokke).
   Standard er maks. 15 MB pr. fil og 250 MB pr. bruger (`SUPERVISION_MAX_FILE_MB`, `SUPERVISION_QUOTA_MB`).

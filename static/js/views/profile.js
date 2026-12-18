@@ -35,6 +35,7 @@ export function profileView(root, { me, rerender }) {
         <label>Adresse<input name="address" value="${p.address || ""}" autocomplete="street-address"></label>
         <label>E-mail<input type="email" name="email" value="${p.email || ""}" autocomplete="email"></label>
         <label>Telefon<input name="phone" value="${p.phone || ""}" autocomplete="tel"></label>
+        <label>Autorisations-ID<input name="authId" value="${p.authId || ""}" autocomplete="off"></label>
         <label>Dato for autorisation<input type="date" name="authorizedDate" value="${p.authorizedDate || ""}"></label>
       </div>
       <div><button class="btn primary">Gem</button></div>
