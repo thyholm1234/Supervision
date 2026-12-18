@@ -1,11 +1,11 @@
 // Service worker: makes the app installable and lets the shell load offline.
 // Network-first for everything so code updates (including security fixes) reach users immediately;
 // the cache is only a fallback. API responses are never cached.
-const CACHE = "supervision-shell-v3";
+const CACHE = "supervision-shell-v4";
 const SHELL = [
   "/", "/manifest.webmanifest", "/static/css/app.css", "/static/icons/icon.svg", "/static/icons/icon-192.png",
   "/static/js/app.js", "/static/js/api.js", "/static/js/crypto.js", "/static/js/keystore.js", "/static/js/store.js",
-  "/static/js/rules.js", "/static/js/templates.js", "/static/js/zip.js", "/static/js/backup.js", "/static/js/html.js", "/static/js/ui.js", "/static/js/charts.js",
+  "/static/js/rules.js", "/static/js/competences.js", "/static/js/views/logbook.js", "/static/js/templates.js", "/static/js/zip.js", "/static/js/backup.js", "/static/js/html.js", "/static/js/ui.js", "/static/js/charts.js",
   "/static/js/views/auth.js", "/static/js/views/dashboard.js", "/static/js/views/supervision.js",
   "/static/js/views/konfrontation.js", "/static/js/views/setup.js", "/static/js/views/therapy.js",
   "/static/js/views/reports.js", "/static/js/views/agreements.js", "/static/js/views/attachments.js", "/static/js/views/profile.js", "/static/js/views/admin.js",

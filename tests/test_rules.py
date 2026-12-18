@@ -204,3 +204,80 @@ def test_agreement_transition_deadline_and_log(js):
     st = call(js, "agreementStatus(s.agreement[0], s, '2026-09-01')", s=s)
     assert "2028-12-31" in texts(st)
     assert st["activityHours"] == 7 and len(st["log"]) == 2
+
+
+# ------------------------------------------------------------------ logbog, læringsaktiviteter og skabeloner (høringsversion 2027)
+
+ROOT = Path(__file__).resolve().parent.parent / "static" / "js"
+
+
+def module(*names):
+    ctx = MiniRacer()
+    for n in names:
+        src = (ROOT / n).read_text()
+        src = re.sub(r"^import .*$", "", src, flags=re.M)
+        ctx.eval(re.sub(r"^export\s+(?=(const|function|\{))", "", src, flags=re.M))
+    return ctx
+
+
+def test_logbook_levels_and_approval():
+    js = module("competences.js")
+    a = {"id": "a1"}
+    def sup(**kw): return {"id": "s1", "name": "Sup", "authId": "A1", **kw}
+    # niveau 2 kræver niveau 1
+    with pytest.raises(Exception, match="Niveau 1 skal"):
+        call(js, "setLevel(a, 6, 0, 2, {by: 'Sup', date: '2027-02-01'})", a=a)
+    # alle delmål i kompetence 4 (ét delmål) på niveau 1-3, derefter godkendelse
+    for lvl, d in ((1, "2027-02-01"), (2, "2027-03-01"), (3, "2027-04-01")):
+        res = call(js, f"setLevel(a, 4, 0, {lvl}, {{by: 'Sup', authId: 'A1', date: '{d}'}})", a=a)
+        a = {**a, **res}
+    assert call(js, "logbookStatus(a).items[3].complete", a=a) is True
+    with pytest.raises(Exception, match="før sidste delmål"):
+        call(js, "approveCompetence(a, 4, sup, '2027-03-15')", a=a, sup=sup())
+    with pytest.raises(Exception, match="Autorisations-ID mangler"):
+        call(js, "approveCompetence(a, 4, sup, '2027-05-01')", a=a, sup=sup(authId=""))
+    with pytest.raises(Exception, match="ikke markeret som kvalificeret"):
+        call(js, "approveCompetence(a, 4, sup, '2027-05-01')", a=a, sup=sup(qualified=False))
+    a["approved"] = call(js, "approveCompetence(a, 4, sup, '2027-05-01')", a=a, sup=sup())
+    assert call(js, "logbookStatus(a).approvedCount", a=a) == 1
+    # fjernes niveau 3, bortfalder godkendelsen
+    a = {**a, **call(js, "clearLevel(a, 4, 0, 3)", a=a)}
+    assert a["approved"] == {}
+    # ufuldstændig kompetence kan ikke godkendes
+    with pytest.raises(Exception, match="niveau 3"):
+        call(js, "approveCompetence(a, 1, sup, '2027-05-01')", a=a, sup=sup())
+
+
+def test_logbook_has_all_goals():
+    js = module("competences.js")
+    assert call(js, "COMPETENCES.length") == 12
+    assert call(js, "logbookStatus({}).goalsTotal") == 4 + 1 + 2 + 1 + 5 + 4 + 6 + 3 + 3 + 4 + 2 + 4
+
+
+def test_learning_breakdown_caps_and_group_limit(js):
+    a = {"id": "a1", "workplaceIds": ["w1"], "courseIds": ["ci", "ce"], "scheme": "ppu"}
+    s = snap(workplace=[WP], course=[
+        {"id": "ci", "workplaceId": "w1", "supervisorId": "x", "external": False},
+        {"id": "ce", "workplaceId": "w1", "supervisorId": "y", "external": True}],
+        session=[
+            {"id": "1", "courseId": "ci", "date": "2027-02-01", "hours": 10, "format": "individual"},
+            {"id": "2", "courseId": "ce", "date": "2027-02-02", "hours": 5, "format": "individual"},
+            {"id": "3", "courseId": "ci", "date": "2027-02-03", "hours": 8, "format": "group", "groupSize": 5},
+            {"id": "4", "courseId": "ci", "date": "2027-02-04", "hours": 6, "format": "group", "groupSize": 6}],
+        therapy=[{"id": "t", "date": "2027-02-05", "hours": 20}],
+        agreementlog=[{"id": "l1", "agreementId": "a1", "type": "activity", "category": "course", "hours": 40, "date": "2027-02-06"},
+                      {"id": "l2", "agreementId": "a1", "type": "activity", "category": "support", "hours": 7, "date": "2027-02-07"}])
+    lb = call(js, "learningBreakdown(s.agreement[0], s, {from: '2027-01-01', to: '2027-12-31'})", s={**s, "agreement": [a]})
+    assert (lb["individual"], lb["group"], lb["external"]) == (15, 8, 5)
+    assert lb["total"]["grpExcluded"] == 6
+    assert lb["supportHours"] == 7
+    assert lb["counted"] == 15 + 8 + 30 + 15  # kurser maks. 30, egenterapi maks. 15
+
+
+def test_templates_follow_scheme():
+    js = module("competences.js", "templates.js")
+    ppu = call(js, "generateAgreement('ppr', {scheme: 'ppu', profile: {name: 'Test'}, workplaces: [{id: 'w', name: 'PPR Nord'}]}).sections")
+    assert all(ppu[f"comp{n}"] for n in range(1, 13))
+    assert ppu["roles"] and ppu["assessment"] and ppu["org"] and "konfPlan" not in ppu
+    old = call(js, "generateAgreement('hr', {scheme: 'overgang', workplaces: []}).sections")
+    assert "konfPlan" in old and "comp1" not in old

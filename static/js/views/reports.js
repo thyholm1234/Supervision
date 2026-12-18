@@ -1,8 +1,9 @@
 // Printable reports for signature. Generated entirely in the browser from decrypted data.
 import { html, mount, fmtDate, fmtNum, today } from "../html.js";
-import { ACTIVITIES, TARGETS, agreementStatus, confrontation, convertedHours, evaluate, inRange, PPU, RULES, supervision, therapy, workDuration } from "../rules.js";
+import { COMPETENCES, LEVELS, logbookStatus } from "../competences.js";
+import { ACTIVITIES, TARGETS, agreementStatus, confrontation, convertedHours, evaluate, inRange, learningBreakdown, PPU, RULES, supervision, therapy, workDuration } from "../rules.js";
 import * as store from "../store.js";
-import { SECTIONS, TEMPLATES } from "../templates.js";
+import { sectionsFor, TEMPLATES } from "../templates.js";
 import { agreementPeriod, SCHEMES } from "./agreements.js";
 import { fmtBytes } from "./attachments.js";
 import { courseLabel } from "./setup.js";
@@ -25,6 +26,8 @@ export function reportsView(root) {
           <option value="samlet">Samlet opgørelse (alle krav)</option>
           ${s.agreement.length ? html`<optgroup label="Uddannelsesaftaler – til underskrift">
             ${s.agreement.map((a) => html`<option value="aftale/${a.id}">Aftale: ${a.title}</option>
+              ${a.scheme === "ppu" ? html`<option value="uddannelsesprogram/${a.id}">Uddannelsesprogram: ${a.title}</option>
+                <option value="logbog/${a.id}">Logbog til STPS: ${a.title}</option>` : ""}
               <option value="uddannelsesforloeb/${a.id}">Forløbsrapport: ${a.title}</option>`)}</optgroup>` : ""}
           <optgroup label="Supervisionsforløb – til underskrift af supervisor">
             ${s.course.map((c) => html`<option value="forloeb/${c.id}">${courseLabel(c)}</option>`)}</optgroup>
@@ -48,6 +51,8 @@ export function reportsView(root) {
       <ul>
         <li><strong>Uddannelsesaftale:</strong> selve aftalen (start, forventet slut, uddannelsesansvarlig, praksissted, plan for supervision og
           læringsaktiviteter) til underskrift af psykolog, uddannelsesansvarlig og arbejdsgiver (BEK 247/2026, § 4).</li>
+        <li><strong>Uddannelsesprogram og logbog</strong> (ny praksisuddannelse): programmet efter skabelonens pkt. 1–3 og logbogen med STPS-blanketter pr. praksissted,
+          oversigt over godkendte kompetencer, registrering af læringsaktiviteter og kompetencekort.</li>
         <li><strong>Forløbsrapport:</strong> opgørelse over et uddannelsesforløb – arbejdstid, konfrontation, supervision, statussamtaler,
           læringsaktiviteter og bilagsfortegnelse – til underskrift af den uddannelsesansvarlige (§ 6, stk. 4 og § 11, stk. 3).</li>
         <li><strong>Supervisionsforløb:</strong> supervisors navn, uddannelsesniveau, arbejdserfaring og arbejdsplads, tilknyttet arbejdsforhold,
@@ -74,7 +79,7 @@ function applicant(p) {
   return html`<table class="kv"><tbody>
     <tr><th>Navn</th><td>${p.name || "—"}</td><th>Fødselsdato</th><td>${fmtDate(p.birthdate) || "—"}</td></tr>
     <tr><th>Adresse</th><td>${p.address || "—"}</td><th>Kontakt</th><td>${[p.email, p.phone].filter(Boolean).join(" · ") || "—"}</td></tr>
-    ${p.authorizedDate ? html`<tr><th>Autoriseret</th><td colspan="3">${fmtDate(p.authorizedDate)}</td></tr>` : ""}
+    ${p.authId || p.authorizedDate ? html`<tr><th>Autorisations-ID</th><td>${p.authId || "—"}</td><th>Autoriseret</th><td>${fmtDate(p.authorizedDate) || "—"}</td></tr>` : ""}
   </tbody></table>`;
 }
 
@@ -287,11 +292,12 @@ function agreementSignatures(a, wps, selfEmployed) {
 }
 
 function agreementReport(s, a) {
+  if (a.scheme === "ppu") return agreementReportPpu(s, a);
   const wps = s.workplace.filter((w) => (a.workplaceIds || []).includes(w.id));
   const selfEmployed = wps.some((w) => w.selfEmployed);
   const courses = s.course.filter((c) => (a.courseIds || []).includes(c.id));
   const t = TEMPLATES[a.template];
-  const sections = SECTIONS.filter((sec) => (!sec.scheme || sec.scheme === a.scheme) && a.sections?.[sec.key]);
+  const sections = sectionsFor(a.scheme).filter((sec) => a.sections?.[sec.key]);
   let n = 4;
   return html`
     <h1>Uddannelsesaftale</h1>
@@ -315,6 +321,166 @@ function agreementReport(s, a) {
     <h2>Underskrifter</h2>
     <p>Parterne har indgået denne uddannelsesaftale forud for den periode, aftalen omfatter. Aftalen ændrer ikke i sig selv ansættelsesforholdet.</p>
     ${agreementSignatures(a, wps, selfEmployed)}`;
+}
+
+// Skabelon for uddannelsesaftale (bilag 2, høringsversion 2027): felterne og de faste tekster følger skabelonen.
+function agreementReportPpu(s, a) {
+  const wps = s.workplace.filter((w) => (a.workplaceIds || []).includes(w.id));
+  const selfEmployed = wps.some((w) => w.selfEmployed);
+  const hours = selfEmployed ? "Selvstændig praksis – opgøres ud fra konfrontationstimer" : a.hoursPerWeek ? `${fmtNum(a.hoursPerWeek)} timer ugentligt` : "";
+  const p = s.profile;
+  return html`
+    <h1>Uddannelsesaftale med ${a.respExternal ? "ekstern" : "intern"} uddannelsesansvarlig</h1>
+    <p class="doc-sub">Skriftlig aftale mellem den uddannelsessøgende psykolog og praksissted efter bekendtgørelse om psykologers praksisuddannelse § 4.
+      Aftalen indgås forud for perioden, som uddannelsesaftalen omfatter.</p>
+    <h2>Uddannelsessøgende psykolog</h2>
+    <table class="kv"><tbody><tr><th>Fulde navn</th><td>${p.name || "—"}</td><th>Autorisations-ID</th><td>${p.authId || "—"}</td></tr></tbody></table>
+    <h2>Praksissted(er)</h2>
+    <table class="table"><thead><tr><th>Praksissted</th><th>Afdeling/Enhed</th></tr></thead>
+      <tbody>${wps.map((w) => html`<tr><td>${w.name}${w.selfEmployed ? " (selvstændig praksis)" : ""}</td><td>${w.department || "—"}</td></tr>`)}</tbody></table>
+    <h2>Uddannelsesansvarlig</h2>
+    <table class="kv"><tbody><tr><th>Navn</th><td>${a.respName || "—"}</td><th>Stilling/funktion</th><td>${a.respTitle || "—"}</td></tr>
+      <tr><th>Praksissted</th><td colspan="3">${a.respOrg || wps.map((w) => w.name).join(", ") || "—"}</td></tr></tbody></table>
+    <h2>Aftaleperiode og beskæftigelsesgrad</h2>
+    <table class="kv"><tbody>
+      <tr><th>Uddannelsesaftalens startdato</th><td>${fmtDate(a.start) || "—"}</td><th>Uddannelsesaftalens slutdato</th><td>${fmtDate(a.endDate || a.expectedEnd) || "—"}</td></tr>
+      <tr><th>Beskæftigelsesgrad</th><td colspan="3">${hours || "—"}</td></tr></tbody></table>
+    <p>Ved ændringer af betydning for aftalens periode og beskæftigelsesgrad, skal det tilføjes til uddannelsesaftalen. Uddannelsesaftalen bortfalder automatisk, hvis en eller flere af
+      ansættelserne ophører. I forbindelse med uddannelsesaftalens ophør dokumenteres gennemførte læringsaktiviteter i logbogen.</p>
+    <p>Som beskrevet i bekendtgørelsen omfatter praksisuddannelsen psykologfagligt arbejde svarende til mindst to års fuldtidsbeskæftigelse (37 timer ugentligt).
+      Den enkelte uddannelsesaftale skal omfatte en sammenhængende periode svarende til mindst tre måneders fuldtidsbeskæftigelse for at kunne medregnes i praksisuddannelsen.
+      Ved deltidsbeskæftigelse skal arbejdstiden udgøre mindst 15 timer ugentligt for hvert praksissted.</p>
+    ${(a.absences || []).length ? html`<h3>Planlagt fravær (ud over ferie)</h3><ul class="small">${a.absences.map((x) => html`<li>${fmtDate(x.from)} – ${fmtDate(x.to)}${x.note ? `: ${x.note}` : ""}</li>`)}</ul>` : ""}
+    <h2>Uddannelsesaftalens indhold</h2>
+    <p>Uddannelsesaftalen vedrører gennemførelse af praksisuddannelsen på ovenstående praksissted(er).</p>
+    <p>Aftalen omfatter de elementer i praksisuddannelsen, som er beskrevet i det gældende uddannelsesprogram for praksisstedet/praksisstederne. Uddannelsesprogrammet beskriver de psykologfaglige opgaver,
+      læringsaktiviteter og rammer for kompetenceudvikling og kompetencevurdering, som den uddannelsessøgende forventes at indgå i under aftaleperioden. Uddannelsesprogrammet udgør således det faglige
+      grundlag for gennemførelsen af uddannelsesforløbet på praksisstedet/praksisstederne.</p>
+    <p>${box((a.scope || "full") === "full")} Uddannelsesaftalen dækker hele praksisuddannelsesforløbet<br>
+      ${box(a.scope === "partial")} Uddannelsesaftalen dækker dele af praksisuddannelsesforløbet jf. uddannelsesprogrammet</p>
+    ${a.note ? html`<h3>Øvrige aftaler</h3><p class="pre">${a.note}</p>` : ""}
+    <h2>Aftalens parter</h2>
+    <p>Uddannelsesaftalen indgås mellem den uddannelsessøgende psykolog og uddannelsesansvarlig.</p>
+    <p>Ved underskrift bekræfter parterne, at de er bekendt med rammerne for uddannelsesforløbet og det tilhørende uddannelsesprogram.</p>
+    ${signature("uddannelsessøgende psykolog", p.name)}
+    ${signature(a.respExternal ? "ekstern uddannelsesansvarlig" : "uddannelsesansvarlig", a.respName)}`;
+}
+
+// Skabelon for uddannelsesprogram (bilag 1, høringsversion 2027).
+function programReport(s, a) {
+  const wps = s.workplace.filter((w) => (a.workplaceIds || []).includes(w.id));
+  const t = TEMPLATES[a.template];
+  const sec = (k, fallback = "—") => a.sections?.[k] || fallback;
+  const comps = COMPETENCES.map((c) => ({ c, text: a.sections?.[`comp${c.n}`] }));
+  return html`
+    <h1>Uddannelsesprogram for psykologers praksisuddannelse</h1>
+    <p class="doc-sub">${wps.map((w) => `${w.name}${w.department ? `, ${w.department}` : ""}`).join(" · ") || "Praksissted"}${t ? ` · ${t.long}` : ""}</p>
+    <h2>1. Praksisstedet</h2>
+    <h3>1.1. Praksisstedets organisatoriske rammer</h3><p class="pre">${sec("org")}</p>
+    <h3>1.2. Faglig profil og opgavevaretagelse</h3><p class="pre">${sec("foundation")}</p>
+    <h3>1.3. Målgrupper</h3><p class="pre">${sec("targetGroups")}</p>
+    <h3>1.4. Psykologfaglige arbejdsopgaver</h3><p class="pre">${sec("tasks")}</p>
+    <h3>1.5. Tværfagligt og tværsektorielt samarbejde</h3><p class="pre">${sec("collab")}</p>
+    <h2>2. Organisering af praksisuddannelsen på praksisstedet</h2>
+    <h3>2.1. Rolle- og ansvarsfordeling</h3><p class="pre">${sec("roles")}</p>
+    <h2>3. Læringsaktiviteter og kompetencevurdering på praksisstedet</h2>
+    <p>Praksisuddannelsen er kompetencebaseret jf. de 12 generelle psykologfaglige kompetencer beskrevet i den gældende målbeskrivelse. I logbogen dokumenteres læringsaktiviteter,
+      kompetencevurderinger og godkendelse af opnåede kompetencer.</p>
+    <h3>3.1. Læringsaktiviteter</h3>
+    <p>Læringsaktiviteter skal minimum udgøre ${PPU.learningHours} timer. Supervision udgør den primære læringsaktivitet.</p>
+    ${a.sections?.learning ? html`<p class="pre">${a.sections.learning}</p>` : ""}
+    <table class="table"><thead><tr><th>Læringsaktivitet</th><th>Beskrivelse</th></tr></thead><tbody>
+      <tr><td>Individuel supervision<br><small>(minimum ${PPU.individualHours} timer)</small><br>Gruppesupervision med højest fem supervisander<br><small>(minimum ${PPU.groupHours} timer)</small></td><td class="pre">${sec("supervision")}</td></tr>
+      <tr><td>Ekstern supervision</td><td class="pre">${sec("external")}</td></tr>
+      <tr><td>Kurser godkendt af uddannelsesrådet <small>(maksimalt ${PPU.courseMax} timer)</small><br>Egenterapi <small>(maksimalt ${PPU.therapyMax} timer)</small><br>Understøttende læringsaktiviteter <small>(indgår ikke i timetallet)</small></td><td class="pre">${sec("activities")}</td></tr>
+    </tbody></table>
+    <h3>3.2. Kompetencevurdering</h3><p class="pre">${sec("assessment")}</p>
+    <h3>3.3. Konkretisering af kompetenceopnåelse på praksisstedet</h3>
+    <table class="table"><thead><tr><th>Kompetence fra målbeskrivelsen</th><th>Konkretisering, læringsaktiviteter og kompetencevurdering</th></tr></thead>
+      <tbody>${comps.map(({ c, text }) => html`<tr><td>${c.n}. ${c.name}</td><td class="pre">${text || "—"}</td></tr>`)}</tbody></table>
+    ${a.sections?.followup || a.sections?.changes ? html`<h2>4. Opfølgning og ændringer</h2>
+      ${a.sections.followup ? html`<p class="pre">${a.sections.followup}</p>` : ""}${a.sections.changes ? html`<p class="pre">${a.sections.changes}</p>` : ""}` : ""}`;
+}
+
+// Logbog for psykologers praksisuddannelse (bilag 4, høringsversion dec. 2026): STPS-blanketter, oversigt, registrering og kompetencekort.
+function logbookReport(s, a, o) {
+  const st = agreementStatus(a, s, today());
+  const from = o.from || a.start;
+  const to = o.to || st.end;
+  const wps = s.workplace.filter((w) => (a.workplaceIds || []).includes(w.id));
+  const lb = learningBreakdown(a, s, { from, to });
+  const lk = logbookStatus(a);
+  const p = s.profile;
+  const letter = (i) => String.fromCharCode(65 + i);
+  const courses = s.course.filter((c) => (a.courseIds || []).includes(c.id));
+  const perCourse = supervision(s, { from, to }).perCourse;
+  const sessions = s.session.filter((x) => inRange(x.date, from, to) && courses.some((c) => c.id === x.courseId));
+  const rows = [];
+  for (const c of courses) {
+    for (const fmt of ["individual", "group"]) {
+      const xs = sessions.filter((x) => x.courseId === c.id && (fmt === "group" ? x.format === "group" && +x.groupSize <= PPU.groupMaxSize : x.format !== "group"));
+      if (!xs.length) continue;
+      const dates = xs.map((x) => x.date).sort();
+      const sup = store.get(c.supervisorId);
+      rows.push({ wp: s.workplace.find((w) => w.id === c.workplaceId)?.name || "", what: `Supervision – ${c.external ? "ekstern" : "intern"}, ${fmt === "group" ? "gruppe" : "individuel"}`,
+        period: `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}`, hours: xs.reduce((t, x) => t + (+x.hours || 0), 0), sup: sup ? `${sup.name}${sup.authId ? `, ${sup.authId}` : ""}` : "" });
+    }
+  }
+  const acts = st.log.filter((x) => x.type === "activity" && x.category !== "support" && inRange(x.date, from, to));
+  for (const x of acts) rows.push({ wp: s.workplace.find((w) => w.id === (x.workplaceId || wps[0]?.id))?.name || "", what: `Kursus: ${x.title}`, period: fmtDate(x.date), hours: +x.hours || 0, sup: "" });
+  if (lb.therapyHours) rows.push({ wp: "", what: "Egenterapi", period: "", hours: Math.min(lb.therapyHours, PPU.therapyMax), sup: "" });
+  const dec = (x) => fmtNum(x, 1);
+  const therapyWp = wps[0]?.id;
+  return html`
+    <h1>Logbog for psykologers praksisuddannelse</h1>
+    <p class="doc-sub">Efter bekendtgørelse nr. 247 af 5. februar 2026 og målbeskrivelsen · ${a.title} · Opgørelse ${periodText(from, to)}. Underskrifter påføres i hånden.</p>
+    <h2>Logbogens dokumentation til STPS</h2>
+    <p class="small">Blanketten udfyldes og underskrives af den uddannelsesansvarlige ved uddannelsesaftalens ophør og anvendes som dokumentation ved ansøgning til Styrelsen for Patientsikkerhed, jf. bekendtgørelsens § 13.
+      Uddannelsesaftaler skal vedlægges ansøgningen. Afgørelser om merit og dispensation vedlægges logbogen.</p>
+    ${wps.map((w, i) => {
+      const b = lb.perWorkplace[w.id] || { indInt: 0, indExt: 0, grpInt: 0, grpExt: 0, course: 0 };
+      const periods = (w.periods || []).filter((x) => (!to || x.from <= to) && (!x.to || !from || x.to >= from));
+      const abs = (a.absences || []).filter((x) => x.from && x.to);
+      const therapyHere = w.id === therapyWp ? Math.min(lb.therapyHours, PPU.therapyMax) : 0;
+      return html`<section class="stps"><h2>Praksissted ${letter(i)}: ${w.name}${w.department ? `, ${w.department}` : ""}</h2>
+        <table class="kv"><tbody><tr><th>Fulde navn</th><td>${p.name || "—"}</td><th>Autorisations-ID</th><td>${p.authId || "—"}</td></tr></tbody></table>
+        <h3>Uddannelsestid</h3>
+        <table class="table"><thead><tr><th>Periode (fra–til)</th><th class="num">Gennemsnitlig ugentlig arbejdstid jf. uddannelsesaftale</th></tr></thead><tbody>
+          ${w.selfEmployed ? html`<tr><td>${fmtDate(a.start)} – ${fmtDate(to)}</td><td class="num">Opgøres ud fra konfrontationstimer</td></tr>`
+            : (periods.length ? periods : [{ from: a.start, to, hoursPerWeek: a.hoursPerWeek }]).map((x) => html`<tr><td>${fmtDate(x.from < from ? from : x.from)} – ${x.to && x.to < to ? fmtDate(x.to) : fmtDate(to)}</td><td class="num">${fmtNum(x.hoursPerWeek)} t</td></tr>`)}</tbody></table>
+        <h3>Fravær (andet end ferie) som tilsammen udgør over 10 % af uddannelsesaftalen</h3>
+        ${st.absenceShare > PPU.maxAbsenceShare ? html`<table class="table"><thead><tr><th>Fra</th><th>Til</th><th class="num">Gennemsnitligt ugentligt fravær (antal timer)*</th></tr></thead>
+          <tbody>${abs.map((x) => html`<tr><td>${fmtDate(x.from)}</td><td>${fmtDate(x.to)}</td><td class="num">${x.weekHours || ""}</td></tr>`)}</tbody></table>
+          <p class="small">*Gennemsnitligt ugentligt fravær er forskellen mellem timetallet i uddannelsesaftalen og den faktiske arbejdstid. Ved fuldt fravær svarer timetallet til timetallet i uddannelsesaftalen.</p>`
+          : html`<p class="small">Fravær udgør ${fmtNum(st.absenceShare * 100, 1)} % af aftaleperioden – ikke over 10 %.</p>`}
+        <h3>Læringsaktiviteter, herunder supervision</h3>
+        <table class="table"><thead><tr><th>Aktivitet</th><th class="num">Antal timer</th></tr></thead><tbody>
+          <tr><td>Heraf individuel supervision</td><td class="num">Intern: ${dec(b.indInt)} · Ekstern: ${dec(b.indExt)}</td></tr>
+          <tr><td>Heraf gruppesupervision med højst ${PPU.groupMaxSize} supervisander</td><td class="num">Intern: ${dec(b.grpInt)} · Ekstern: ${dec(b.grpExt)}</td></tr>
+          <tr><td>Kurser godkendt af uddannelsesrådet</td><td class="num">${dec(b.course)}</td></tr>
+          <tr><td>Egenterapi</td><td class="num">${dec(therapyHere)}</td></tr></tbody></table>
+        <p class="small">${box(!!a.exemptExternal)} Kravet om ekstern supervision er bortfaldet efter bekendtgørelsens § 10, stk. 2.</p>
+        <h3>Uddannelsesansvarliges bekræftelse af ovenstående oplysninger</h3>
+        <p>Fulde navn: ${a.respName || ""}</p>${signature(a.respExternal ? "ekstern uddannelsesansvarlig" : "uddannelsesansvarlig", a.respName)}</section>`;
+    })}
+    <h2>Oversigt over godkendte kompetencer</h2>
+    <table class="table"><thead><tr><th>Kompetence</th><th>Godkendt</th><th>Dato</th><th>Supervisors navn, AUT.ID., underskrift</th></tr></thead>
+      <tbody>${lk.items.map((c) => html`<tr><td>${c.n}. ${c.name}</td><td>${box(!!c.approved)}</td><td>${c.approved ? fmtDate(c.approved.date) : ""}</td>
+        <td>${c.approved ? `${c.approved.by}, ${c.approved.authId}` : ""}<br><br></td></tr>`)}</tbody></table>
+    <h2>Registrering af læringsaktiviteter</h2>
+    <p class="small">Mindst ${PPU.learningHours} timers læringsaktiviteter, som i væsentligt omfang udgøres af supervision og eventuelle godkendte kurser: mindst ${PPU.individualHours} t individuel supervision, mindst ${PPU.externalHours} t ekstern supervision
+      (medmindre kravet bortfalder), mindst ${PPU.groupHours} t gruppesupervision (højst ${PPU.groupMaxSize} supervisander), højst ${PPU.courseMax} t kurser og højst ${PPU.therapyMax} t egenterapi.</p>
+    <table class="table"><thead><tr><th>Praksissted</th><th>Læringsaktivitet</th><th>Dato/periode</th><th class="num">Antal timer</th><th>Supervisors navn, AUT. ID., underskrift</th></tr></thead>
+      <tbody>${rows.map((r) => html`<tr><td>${r.wp}</td><td>${r.what}</td><td>${r.period}</td><td class="num">${dec(r.hours)}</td><td>${r.sup}<br><br></td></tr>`)}</tbody>
+      <tfoot><tr><th colspan="3">Antal timer læringsaktiviteter i alt (efter lofter)</th><td class="num"><strong>${dec(lb.counted)}</strong></td><td></td></tr></tfoot></table>
+    <h2>Kompetencekort og progression</h2>
+    <p class="small">${LEVELS.map((l) => `${l.label}: ${l.text}`).join(" ")}</p>
+    ${lk.items.map((c) => html`<h3>${c.n}. ${c.name}</h3>
+      <table class="table"><thead><tr><th>Delmål</th>${LEVELS.map((l) => html`<th>${l.label}<br><small>(supervisors navn, dato, underskrift)</small></th>`)}</tr></thead>
+        <tbody>${c.goals.map((g) => html`<tr><td>${g.text}</td>${LEVELS.map((l) => html`<td>${g.p[l.n] ? html`${g.p[l.n].by}<br>${fmtDate(g.p[l.n].date)}<br><br>` : ""}</td>`)}</tr>`)}
+          <tr><th>Refleksion over egen progression, læringsbehov og relevante læringsaktiviteter</th><td colspan="3" class="pre">${a.reflect?.[c.n]?.reflection || ""}</td></tr>
+          <tr><th>Udviklingsområder til understøttelse af progression</th><td colspan="3" class="pre">${a.reflect?.[c.n]?.development || ""}</td></tr></tbody></table>`)}
+    <p class="small">Supervisorer, der underskriver, bekræfter, at de opfylder kvalifikationskravene til supervisorer, jf. § 12, stk. 2, herunder at de er anerkendt som psykolog med praksisuddannelse og har mindst tre års erhvervserfaring efter opnåelse af kandidatgrad i psykologi.</p>`;
 }
 
 function progressReport(s, a, o) {
@@ -409,6 +575,8 @@ export function reportView(root, { args, query }) {
   let body;
   let title = "Rapport";
   if (type === "aftale" && store.get(id)?.kind === "agreement") { body = agreementReport(s, store.get(id)); title = store.get(id).title; }
+  else if (type === "uddannelsesprogram" && store.get(id)?.kind === "agreement") { body = programReport(s, store.get(id)); title = `Uddannelsesprogram – ${store.get(id).title}`; }
+  else if (type === "logbog" && store.get(id)?.kind === "agreement") { body = logbookReport(s, store.get(id), o); title = `Logbog – ${store.get(id).title}`; }
   else if (type === "uddannelsesforloeb" && store.get(id)?.kind === "agreement") { body = progressReport(s, store.get(id), o); title = `Forløbsrapport – ${store.get(id).title}`; }
   else if (type === "forloeb" && store.get(id)?.kind === "course") { body = courseReport(s, store.get(id), o); title = `Supervision – ${courseLabel(store.get(id))}`; }
   else if (type === "arbejde" && store.get(id)?.kind === "workplace") { body = workplaceReport(s, store.get(id), o); title = `Arbejdsforhold – ${store.get(id).name}`; }
@@ -417,7 +585,7 @@ export function reportView(root, { args, query }) {
   document.title = `${title} – Supervisionsregnskab`;
   mount(root, html`
     <div class="report-toolbar no-print">
-      <a class="btn ghost" href="${(type === "aftale" || type === "uddannelsesforloeb") && id ? `#/aftaler/${id}` : "#/rapporter"}">← Tilbage</a>
+      <a class="btn ghost" href="${["aftale", "uddannelsesforloeb", "uddannelsesprogram", "logbog"].includes(type) && id ? `#/aftaler/${id}` : "#/rapporter"}">← Tilbage</a>
       <button class="btn primary" id="print">Udskriv / Gem som PDF</button>
     </div>
     <article class="report">${body}

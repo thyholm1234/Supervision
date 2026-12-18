@@ -318,14 +318,57 @@ export const PPU = {
   maxAbsenceShare: 0.1,             // § 6, stk. 3: fravær ud over ferie > 10 % indgår ikke
   learningHours: 160,               // § 9, stk. 3
   externalHours: 40,                // § 10, stk. 1
+  individualHours: 40,              // logbog: mindst 40 t individuel supervision
+  groupHours: 40,                   // logbog: mindst 40 t gruppesupervision
+  groupMaxSize: 5,                  // gruppesupervision tæller kun ved højst 5 supervisander
+  courseMax: 30,                    // højst 30 t kurser godkendt af uddannelsesrådet
+  therapyMax: 15,                   // højst 15 t egenterapi
   exemptionMonths: 6,               // § 10, stk. 2
 };
+
+const fmtH = (x) => String(round(x, 1)).replace(".", ",");
 
 const overlapDays = (a1, a2, b1, b2) => {
   const s1 = a1 > b1 ? a1 : b1;
   const s2 = a2 < b2 ? a2 : b2;
   return s1 <= s2 ? daysBetween(s1, s2) + 1 : 0;
 };
+
+/**
+ * Læringsaktiviteter efter ny praksisuddannelse (logbogens STPS-blanket): supervision fordelt på intern/ekstern og individuel/gruppe
+ * (gruppe kun ved højst 5 supervisander), kurser godkendt af uddannelsesrådet (maks. 30 t) og egenterapi (maks. 15 t).
+ * Supervision henføres til praksissted via supervisionsforløbet, kurser via registreringens praksissted (ellers aftalens første).
+ */
+export function learningBreakdown(a, s, { from, to } = {}) {
+  const wpIds = a.workplaceIds || [];
+  const empty = () => ({ indInt: 0, indExt: 0, grpInt: 0, grpExt: 0, grpExcluded: 0, course: 0 });
+  const perWorkplace = {};
+  for (const id of wpIds) perWorkplace[id] = empty();
+  const bucket = (id) => (perWorkplace[id] ||= empty());
+  const courses = new Map((s.course || []).filter((c) => (a.courseIds || []).includes(c.id)).map((c) => [c.id, c]));
+  for (const x of s.session || []) {
+    const c = courses.get(x.courseId);
+    if (!c || !inRange(x.date, from, to)) continue;
+    const b = bucket(c.workplaceId);
+    const h = num(x.hours);
+    if (x.format === "group") {
+      if (num(x.groupSize) > PPU.groupMaxSize) b.grpExcluded += h;
+      else if (c.external) b.grpExt += h; else b.grpInt += h;
+    } else if (c.external) b.indExt += h; else b.indInt += h;
+  }
+  const courseLog = (s.agreementlog || []).filter((x) => x.agreementId === a.id && x.type === "activity" && (x.category || "course") === "course"
+    && inRange(x.date, from, to));
+  for (const x of courseLog) bucket(x.workplaceId || wpIds[0]).course += num(x.hours);
+  const supportHours = (s.agreementlog || []).filter((x) => x.agreementId === a.id && x.type === "activity" && x.category === "support"
+    && inRange(x.date, from, to)).reduce((t, x) => t + num(x.hours), 0);
+  const total = empty();
+  for (const b of Object.values(perWorkplace)) for (const k of Object.keys(total)) total[k] += b[k];
+  const therapyHours = (s.therapy || []).filter((x) => inRange(x.date, from, to)).reduce((t, x) => t + num(x.hours), 0);
+  const individual = total.indInt + total.indExt;
+  const group = total.grpInt + total.grpExt;
+  const counted = individual + group + Math.min(total.course, PPU.courseMax) + Math.min(therapyHours, PPU.therapyMax);
+  return { perWorkplace, total, individual, group, external: total.indExt + total.grpExt, courseHours: total.course, therapyHours, supportHours, counted };
+}
 
 /**
  * Status and rule checks for one uddannelsesaftale `a`.
@@ -354,6 +397,7 @@ export function agreementStatus(a, s, today = isoDay(new Date())) {
   }
   const log = (s.agreementlog || []).filter((x) => x.agreementId === a.id);
   const activityHours = log.filter((x) => x.type === "activity").reduce((t, x) => t + num(x.hours), 0);
+  const lb = ppu ? learningBreakdown(a, s, { from: a.start, to: end }) : null;
   const plannedDays = a.start && plannedEnd && plannedEnd >= a.start ? daysBetween(a.start, plannedEnd) + 1 : 0;
   const absenceDays = (a.absences || []).filter((x) => x.from && x.to && x.to >= x.from)
     .reduce((t, x) => t + (plannedDays ? overlapDays(x.from, x.to, a.start, plannedEnd) : daysBetween(x.from, x.to) + 1), 0);
@@ -398,13 +442,23 @@ export function agreementStatus(a, s, today = isoDay(new Date())) {
   if (!ppu && plannedEnd && plannedEnd > RULES.deadline) {
     add("warn", `Forventet slutdato ligger efter overgangsordningens udløb ${RULES.deadline}.`);
   }
-  if (ppu && started && courses.length && !courses.some((c) => c.external)) {
+  if (ppu && started && courses.length && !a.exemptExternal && !courses.some((c) => c.external)) {
     add("info", `Der er ikke knyttet ekstern supervision til aftalen. Der kræves ${PPU.externalHours} timer, medmindre undtagelsen i § 10, stk. 2 gælder.`);
   }
   if (started && !courses.length) add("info", "Der er ikke knyttet supervisionsforløb til aftalen.");
+  if (lb) {
+    if (lb.total.grpExcluded) add("warn", `${fmtH(lb.total.grpExcluded)} t gruppesupervision med flere end ${PPU.groupMaxSize} supervisander kan ikke medregnes som læringsaktivitet.`);
+    if (lb.courseHours > PPU.courseMax) add("info", `Kurser udgør ${fmtH(lb.courseHours)} t. Højst ${PPU.courseMax} t medregnes.`);
+    if (lb.therapyHours > PPU.therapyMax) add("info", `Egenterapi udgør ${fmtH(lb.therapyHours)} t. Højst ${PPU.therapyMax} t medregnes som læringsaktivitet.`);
+    if (plannedEnd && plannedEnd <= today) {
+      if (lb.individual < PPU.individualHours) add("warn", `Individuel supervision: ${fmtH(lb.individual)} af mindst ${PPU.individualHours} t.`);
+      if (lb.group < PPU.groupHours) add("warn", `Gruppesupervision (højst ${PPU.groupMaxSize} supervisander): ${fmtH(lb.group)} af mindst ${PPU.groupHours} t.`);
+      if (lb.counted < PPU.learningHours) add("warn", `Læringsaktiviteter: ${fmtH(lb.counted)} af mindst ${PPU.learningHours} t.`);
+    }
+  }
   return {
     from: a.start, plannedEnd, end, started, plannedDays, years: work.years, supTotals, activityHours,
-    learningHours: supTotals.actual + activityHours, absenceDays, absenceShare, log, courses, selfEmployed, warnings,
+    learning: lb, learningHours: lb ? lb.counted : supTotals.actual + activityHours, absenceDays, absenceShare, log, courses, selfEmployed, warnings,
   };
 }
 

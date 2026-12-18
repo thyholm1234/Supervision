@@ -49,6 +49,7 @@ export async function editWorkplace(wp = {}) {
   return formDialog(wp.id ? "Redigér arbejdsforhold" : "Nyt arbejdsforhold", html`
     <div class="grid2">
       <label>Arbejdssted<input name="name" value="${val(wp.name)}" required placeholder="fx Psykiatrisk Center Nord"></label>
+      <label>Afdeling/enhed<input name="department" value="${val(wp.department)}" placeholder="fx Voksenafdelingen"></label>
       <label>Adresse<input name="address" value="${val(wp.address)}"></label>
       <label>Arbejdsgiver / underskriver<input name="employer" value="${val(wp.employer)}" placeholder="Navn og titel på leder"></label>
       <label>Stilling<input name="position" value="${val(wp.position)}" placeholder="fx Psykolog"></label>
@@ -86,6 +87,7 @@ export async function editSupervisor(sup = {}) {
       <label>Uddannelsesniveau<input name="education" value="${val(sup.education)}" placeholder="fx Cand.psych., aut., specialist i psykoterapi"></label>
       <label>Arbejdserfaring<input name="experience" value="${val(sup.experience)}" placeholder="fx Cand.psych. 2008, autoriseret 2011"></label>
       <label>Arbejdsplads<input name="workplace" value="${val(sup.workplace)}"></label>
+      <label>Autorisations-ID <small class="muted">(påføres logbogen ved godkendelse)</small><input name="authId" value="${val(sup.authId)}" autocomplete="off"></label>
       <label>E-mail <small class="muted">(valgfri)</small><input type="email" name="email" value="${val(sup.email)}"></label>
       <label>Telefon <small class="muted">(valgfri)</small><input name="phone" value="${val(sup.phone)}"></label>
     </div>
